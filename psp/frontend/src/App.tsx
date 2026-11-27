@@ -1,32 +1,23 @@
-import { useEffect, useState } from 'react'
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './auth/AuthProvider';
+import { ProtectedRoute } from './auth/ProtectedRoute';
+import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3002/api'
-
-type Health = { service: string; status: string; time: string }
-
-function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetch(`${API_URL}/health`)
-      .then((r) => r.json())
-      .then(setHealth)
-      .catch(() => setError('Bekend nije dostupan'))
-  }, [])
-
+export default function App() {
   return (
-    <main className="app">
-      <h1>PSP</h1>
-      <p>Stranica za izbor načina plaćanja + PSP Dashboard (klijentski i admin portal).</p>
-      <section className="status">
-        {health && <span className="ok">✔ {health.service}: {health.status}</span>}
-        {error && <span className="err">✖ {error}</span>}
-        {!health && !error && <span>Proveravam bekend…</span>}
-      </section>
-    </main>
-  )
-}
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
 
-export default App
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<HomePage />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
