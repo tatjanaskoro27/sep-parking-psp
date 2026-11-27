@@ -17,3 +17,20 @@ button.secondary { background: #e5e7eb; color: #1f2937; }
 .muted { color: #6b7280; font-size: .9rem; }
 .error { color: #b91c1c; margin-top: 1rem; }
 code { background: #f3f4f6; padding: .1rem .3rem; border-radius: 4px; word-break: break-all; }
+
+h2 { font-size: 1.15rem; margin: 1.5rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 0 0 .5rem; }
+nav { display: flex; gap: 1rem; align-items: center; }
+nav a { color: #4f46e5; text-decoration: none; }
+nav a.active { font-weight: 600; text-decoration: underline; }
+
+.box { background: white; padding: 1.25rem; border-radius: 12px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.box .box { box-shadow: none; border: 1px solid #e5e7eb; margin-top: 1rem; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.checks { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.check { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.check input { width: auto; margin: 0; }
+.notice { margin-top: 1rem; padding: 1rem; background: #fef3c7; border-radius: 8px; display: grid; gap: .5rem; }
+
+table { width: 100%; border-collapse: collapse; margin: .5rem 0; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e5e7eb; font-size: .9rem; }
