@@ -1,0 +1,31 @@
+@baseUrl = http://localhost:3001/api
+
+### Registracija
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "tatjana@test.com",
+  "password": "MojaJakaLozinka123",
+  "firstName": "Tatjana",
+  "lastName": "Test"
+}
+
+### Prijava
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "tatjana@test.com",
+  "password": "MojaJakaLozinka123"
+}
+
+### Pogrešni podaci (treba da vrati 400)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "nije-email",
+  "password": "kratka"
+}
