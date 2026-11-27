@@ -29,3 +29,19 @@ Content-Type: application/json
   "email": "nije-email",
   "password": "kratka"
 }
+### Moja vozila
+GET {{baseUrl}}/vehicles
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Dodaj vozilo
+POST {{baseUrl}}/vehicles
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "plate": "NS 123-AB",
+  "label": "Moj auto"
+}
+
+### Bez tokena (treba 401)
+GET {{baseUrl}}/vehicles
