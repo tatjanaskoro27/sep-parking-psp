@@ -21,6 +21,10 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Prisma generate
+        run: if [ -f prisma.config.ts ]; then npx prisma generate; fi
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       - run: npm run build
       - run: npm test
 
