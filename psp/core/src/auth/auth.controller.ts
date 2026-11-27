@@ -1,6 +1,16 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
+import { CurrentUser } from './decorators/current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
+import { MfaSetupDto, MfaVerifyDto } from './dto/mfa.dto.js';
+import { JwtAuthGuard, type PortalJwtUser } from './guards/jwt-auth.guard.js';
 
 @Controller('auth')
 export class AuthController {
@@ -10,5 +20,24 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('mfa/setup')
+  @HttpCode(200)
+  mfaSetup(@Body() dto: MfaSetupDto) {
+    return this.authService.mfaSetup(dto);
+  }
+
+  @Post('mfa/verify')
+  @HttpCode(200)
+  mfaVerify(@Body() dto: MfaVerifyDto) {
+    return this.authService.mfaVerify(dto);
+  }
+
+  // Ko sam ja? Radi samo sa pravim (full) tokenom
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@CurrentUser() user: PortalJwtUser) {
+    return user;
   }
 }

@@ -18,3 +18,24 @@ Content-Type: application/json
   "email": "admin@psp.com",
   "password": "pogresna"
 }
+### MFA podešavanje (samo prvi put)
+POST {{baseUrl}}/auth/mfa/setup
+Content-Type: application/json
+
+{
+  "mfaToken": "{{login.response.body.mfaToken}}"
+}
+
+### MFA provera (upiši kod sa telefona)
+# @name verify
+POST {{baseUrl}}/auth/mfa/verify
+Content-Type: application/json
+
+{
+  "mfaToken": "{{login.response.body.mfaToken}}",
+  "code": "123456"
+}
+
+### Ko sam ja (sa pravim tokenom)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{verify.response.body.accessToken}}

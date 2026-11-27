@@ -5,8 +5,11 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
+import { authenticator } from 'otplib';
+import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
+import { MfaSetupDto, MfaVerifyDto } from './dto/mfa.dto.js';
 
 // PCI DSS 8.3.4: zaključavanje posle najviše 10 pogrešnih pokušaja, na bar 30 minuta
 const MAX_FAILED_LOGINS = 10;
@@ -68,5 +71,80 @@ export class AuthService {
       mfaToken,
       mfaSetupRequired: !user.mfaEnabled, // true = korisnik još nije povezao telefon
     };
+  }
+    // Proverava privremeni token iz login-a i vraća korisnika
+  private async userFromMfaToken(mfaToken: string) {
+    let payload: { sub: string; stage: string };
+    try {
+      payload = await this.jwt.verifyAsync(mfaToken);
+    } catch {
+      throw new UnauthorizedException('Prijava je istekla, prijavi se ponovo');
+    }
+    if (payload.stage !== 'mfa') {
+      throw new UnauthorizedException('Pogrešan token');
+    }
+
+    const user = await this.prisma.portalUser.findUnique({
+      where: { id: payload.sub },
+    });
+    if (!user || !user.active) {
+      throw new UnauthorizedException('Korisnik ne postoji');
+    }
+    return user;
+  }
+
+  // Prvi put: napravi tajnu i QR kod koji se skenira Google Authenticator-om
+  async mfaSetup(dto: MfaSetupDto) {
+    const user = await this.userFromMfaToken(dto.mfaToken);
+
+    if (user.mfaEnabled) {
+      throw new ForbiddenException('MFA je već podešen');
+    }
+
+    const secret = authenticator.generateSecret();
+    await this.prisma.portalUser.update({
+      where: { id: user.id },
+      data: { mfaSecret: secret }, // TODO (KO bezbednost): čuvati šifrovano
+    });
+
+    const otpauthUrl = authenticator.keyuri(user.email, 'SEP PSP', secret);
+    const qrCode = await QRCode.toDataURL(otpauthUrl);
+
+    return {
+      qrCode, // slika (data:image/png;base64,...) za <img src=...>
+      secret, // za ručni unos u aplikaciju ako skeniranje ne radi
+    };
+  }
+
+  // Provera 6-cifrenog koda → pravi token za Dashboard
+  async mfaVerify(dto: MfaVerifyDto) {
+    const user = await this.userFromMfaToken(dto.mfaToken);
+
+    if (!user.mfaSecret) {
+      throw new ForbiddenException('Prvo podesi MFA');
+    }
+
+    const codeOk = authenticator.verify({
+      token: dto.code,
+      secret: user.mfaSecret,
+    });
+    if (!codeOk) {
+      throw new UnauthorizedException('Pogrešan kod');
+    }
+
+    await this.prisma.portalUser.update({
+      where: { id: user.id },
+      data: { mfaEnabled: true, lastLoginAt: new Date() },
+    });
+
+    const accessToken = await this.jwt.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      clientId: user.clientId,
+      stage: 'full',
+    });
+
+    return { accessToken, role: user.role };
   }
 }
