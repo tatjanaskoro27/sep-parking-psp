@@ -1,0 +1,101 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EntityStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PortalRole {
+  SUPER_ADMIN // vlasnik PSP-a – vidi sve
+  CLIENT_ADMIN // korisnik klijenta – vidi samo svoje
+}
+
+// Klijent = firma koja koristi PSP (npr. "Parking servis", "Webshop X")
+model Client {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String
+  contactEmail String
+  status       EntityStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  merchants Merchant[]
+  users     PortalUser[]
+}
+
+// Prodavac = "prodavnica" klijenta koja prima uplate. Jedan klijent može imati više.
+model Merchant {
+  id         String       @id @default(uuid()) @db.Uuid
+  clientId   String       @db.Uuid
+  merchantId String       @unique // MERCHANT_ID iz specifikacije
+  name       String
+  status     EntityStatus @default(ACTIVE)
+
+  // API ključ: prodavcu se prikaže samo jednom, u bazi čuvamo samo heš
+  apiKeyPrefix String @unique
+  apiKeyHash   String
+
+  // Kuda PSP šalje kupca i status posle plaćanja
+  webhookUrl String
+  successUrl String
+  failedUrl  String
+  errorUrl   String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client  Client                  @relation(fields: [clientId], references: [id])
+  methods MerchantPaymentMethod[]
+}
+
+// Ko se prijavljuje u Dashboard
+model PortalUser {
+  id               String     @id @default(uuid()) @db.Uuid
+  email            String     @unique
+  passwordHash     String
+  role             PortalRole
+  clientId         String?    @db.Uuid // prazno za SUPER_ADMIN
+  active           Boolean    @default(true)
+  mfaEnabled       Boolean    @default(false)
+  mfaSecret        String? // tajna za Google Authenticator
+  failedLoginCount Int        @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+
+  client Client? @relation(fields: [clientId], references: [id])
+}
+
+// Načini plaćanja (plug-inovi): CARD, QR, PAYPAL, CRYPTO
+model PaymentMethod {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique
+  name          String
+  pluginBaseUrl String
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  merchants MerchantPaymentMethod[]
+}
+
+// Na koje načine plaćanja je prodavac pretplaćen (veza više-na-više)
+model MerchantPaymentMethod {
+  merchantId      String    @db.Uuid
+  paymentMethodId String    @db.Uuid
+  active          Boolean   @default(true)
+  activatedAt     DateTime  @default(now())
+  deactivatedAt   DateTime?
+
+  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+
+  @@id([merchantId, paymentMethodId])
+}
