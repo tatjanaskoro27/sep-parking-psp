@@ -36,3 +36,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# Prisma generisani kod
+**/src/generated/
