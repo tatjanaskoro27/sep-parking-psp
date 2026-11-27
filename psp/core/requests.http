@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:3002/api
+
+### Prijava admina
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@psp.com",
+  "password": "AdminLozinka123!"
+}
+
+### Pogrešna lozinka (treba 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@psp.com",
+  "password": "pogresna"
+}
