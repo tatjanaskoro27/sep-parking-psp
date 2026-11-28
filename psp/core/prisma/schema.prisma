@@ -36,6 +36,7 @@ model Merchant {
   id         String       @id @default(uuid()) @db.Uuid
   clientId   String       @db.Uuid
   merchantId String       @unique // MERCHANT_ID iz specifikacije
+  bankMerchantId String? // MERCHANT_ID koji je izdala banka (kartica, QR)
   name       String
   status     EntityStatus @default(ACTIVE)
 

@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { HomeRedirect } from './auth/HomeRedirect';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { Layout } from './components/Layout';
+import { CheckoutPage } from './pages/CheckoutPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { LoginPage } from './pages/LoginPage';
 import { PaymentMethodsPage } from './pages/PaymentMethodsPage';
@@ -14,6 +15,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+
+          {/* Javno – kupac ne mora da bude prijavljen */}
+          <Route path="/checkout/:token" element={<CheckoutPage />} />
 
           {/* Sve ispod traži prijavu i ima zajednički meni (Layout) */}
           <Route element={<ProtectedRoute />}>

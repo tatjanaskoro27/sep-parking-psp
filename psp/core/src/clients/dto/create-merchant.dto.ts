@@ -2,6 +2,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
+  IsOptional,
   IsString,
   IsUrl,
   MinLength,
@@ -24,6 +25,11 @@ export class CreateMerchantDto {
 
   @IsUrl({ require_tld: false })
   errorUrl!: string;
+
+  // MERCHANT_ID koji je prodavcu izdala banka (potreban za karticu i QR)
+  @IsOptional()
+  @IsString()
+  bankMerchantId?: string;
 
   // Prodavac mora od starta imati bar jedan način plaćanja
   @IsArray()

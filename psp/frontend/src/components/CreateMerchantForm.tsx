@@ -16,6 +16,7 @@ export function CreateMerchantForm({ clientId, methods, onCreated }: Props) {
   const [webhookUrl, setWebhookUrl] = useState(
     'http://localhost:3001/api/psp/webhook',
   );
+  const [bankMerchantId, setBankMerchantId] = useState('');
   const [methodCodes, setMethodCodes] = useState<string[]>(['CARD']);
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
@@ -41,6 +42,7 @@ export function CreateMerchantForm({ clientId, methods, onCreated }: Props) {
             successUrl: `${baseUrl}/payment/success`,
             failedUrl: `${baseUrl}/payment/failed`,
             errorUrl: `${baseUrl}/payment/error`,
+            bankMerchantId,
             methodCodes,
           },
         },
@@ -72,6 +74,15 @@ export function CreateMerchantForm({ clientId, methods, onCreated }: Props) {
           value={webhookUrl}
           onChange={(e) => setWebhookUrl(e.target.value)}
           required
+        />
+      </label>
+
+      <label>
+        MERCHANT_ID banke (za karticu i QR)
+        <input
+          value={bankMerchantId}
+          onChange={(e) => setBankMerchantId(e.target.value)}
+          placeholder="npr. BNK-PARKING-01"
         />
       </label>
 

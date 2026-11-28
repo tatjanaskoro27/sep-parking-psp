@@ -68,6 +68,7 @@ export class ClientsService {
         clientId,
         merchantId: `MRC-${randomBytes(4).toString('hex').toUpperCase()}`,
         name: dto.name,
+        bankMerchantId: dto.bankMerchantId || null,
         apiKeyPrefix: prefix,
         apiKeyHash,
         webhookUrl: dto.webhookUrl,
