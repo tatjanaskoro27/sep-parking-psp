@@ -1,0 +1,116 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Klijent banke (fizičko lice) – prijavljuje se u mobilnu aplikaciju
+model BankCustomer {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  passwordHash String
+  fullName     String
+  createdAt    DateTime @default(now())
+
+  accounts Account[]
+}
+
+// Račun u banci. Kupci i prodavci su u istoj banci (po specifikaciji).
+model Account {
+  id            String   @id @default(uuid()) @db.Uuid
+  accountNumber String   @unique // 18 cifara, poslednje 2 = kontrolni broj
+  ownerName     String
+  customerId    String?  @db.Uuid // prazno za račune firmi (prodavaca)
+  currency      String   @default("RSD") @db.Char(3)
+  balance       Decimal  @db.Decimal(18, 2) // raspoloživo
+  reserved      Decimal  @default(0) @db.Decimal(18, 2) // rezervisano kupovinama
+  createdAt     DateTime @default(now())
+
+  customer  BankCustomer?      @relation(fields: [customerId], references: [id])
+  merchants AcquirerMerchant[]
+  debits    BankTransaction[]  @relation("payer")
+  credits   BankTransaction[]  @relation("payee")
+}
+
+// Prodavac sa kojim banka ima ugovor. merchantId = MERCHANT_ID iz tabele 2.
+model AcquirerMerchant {
+  id         String   @id @default(uuid()) @db.Uuid
+  merchantId String   @unique // npr. BNK-PARKING-01
+  name       String
+  accountId  String   @db.Uuid // račun na koji legne novac
+  createdAt  DateTime @default(now())
+
+  account  Account          @relation(fields: [accountId], references: [id])
+  requests PaymentRequest[]
+}
+
+// Kursna lista banke: koliko RSD vredi 1 jedinica valute
+model ExchangeRate {
+  currency  String   @id @db.Char(3)
+  rateToRsd Decimal  @db.Decimal(18, 6)
+  updatedAt DateTime @updatedAt
+}
+
+enum PaymentMethod {
+  CARD
+  QR
+}
+
+enum PaymentRequestStatus {
+  CREATED // PAYMENT_URL izdat
+  COMPLETED // pokušaj plaćanja iskorišćen (uspešno ili ne)
+  EXPIRED // isteklo bez plaćanja
+}
+
+// Zahtev za plaćanje koji je poslao PSP (tabela 2) → PAYMENT_ID i PAYMENT_URL
+model PaymentRequest {
+  id           String               @id @default(uuid()) @db.Uuid
+  paymentId    String               @unique // PAYMENT_ID
+  urlToken     String               @unique // nasumičan deo PAYMENT_URL-a
+  merchantId   String               @db.Uuid
+  stan         String // STAN
+  pspTimestamp DateTime // PSP_TIMESTAMP
+  amount       Decimal              @db.Decimal(18, 2) // iznos u valuti prodavca
+  currency     String               @db.Char(3)
+  method       PaymentMethod
+  status       PaymentRequestStatus @default(CREATED)
+  expiresAt    DateTime
+
+  // Samo za QR: IPS NBS podržava isključivo RSD → konverzija po kursu
+  rsdAmount Decimal? @db.Decimal(18, 2)
+  fxRate    Decimal? @db.Decimal(18, 6)
+  qrPayload String?
+
+  createdAt DateTime @default(now())
+
+  merchant    AcquirerMerchant @relation(fields: [merchantId], references: [id])
+  transaction BankTransaction?
+
+  // Isti zahtev poslat ponovo → isti PAYMENT_ID (idempotentnost)
+  @@unique([merchantId, stan, pspTimestamp])
+}
+
+enum BankTxStatus {
+  RESERVED // sredstva rezervisana = uspešna kupovina
+  DECLINED // npr. nedovoljno sredstava
+}
+
+model BankTransaction {
+  id                  String       @id @default(uuid()) @db.Uuid
+  globalTransactionId String       @unique // GLOBAL_TRANSACTION_ID
+  paymentRequestId    String       @unique @db.Uuid // jedan zahtev → najviše jedna transakcija
+  payerAccountId      String?      @db.Uuid
+  payeeAccountId      String       @db.Uuid
+  amount              Decimal      @db.Decimal(18, 2) // skinuto sa računa kupca (RSD)
+  status              BankTxStatus
+  declineReason       String?
+  acquirerTimestamp   DateTime     @default(now()) // ACQUIRER_TIMESTAMP
+
+  paymentRequest PaymentRequest @relation(fields: [paymentRequestId], references: [id])
+  payer          Account?       @relation("payer", fields: [payerAccountId], references: [id])
+  payee          Account        @relation("payee", fields: [payeeAccountId], references: [id])
+}
