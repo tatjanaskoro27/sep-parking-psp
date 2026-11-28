@@ -52,8 +52,9 @@ model Merchant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  client  Client                  @relation(fields: [clientId], references: [id])
-  methods MerchantPaymentMethod[]
+  client       Client                  @relation(fields: [clientId], references: [id])
+  methods      MerchantPaymentMethod[]
+  transactions Transaction[]
 }
 
 // Ko se prijavljuje u Dashboard
@@ -84,6 +85,7 @@ model PaymentMethod {
   createdAt     DateTime @default(now())
 
   merchants MerchantPaymentMethod[]
+  attempts  PaymentAttempt[]
 }
 
 // Na koje načine plaćanja je prodavac pretplaćen (veza više-na-više)
@@ -98,4 +100,67 @@ model MerchantPaymentMethod {
   paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
 
   @@id([merchantId, paymentMethodId])
+}
+
+enum TransactionStatus {
+  CREATED // prodavac poslao zahtev, kupac još nije izabrao način plaćanja
+  PENDING // plaćanje u toku
+  SUCCESS
+  FAILED
+  ERROR
+  CANCELLED // kupac odustao
+  EXPIRED // isteklo vreme za plaćanje
+}
+
+// Jedna kupovina koju PSP treba da naplati za prodavca
+model Transaction {
+  id                String            @id @default(uuid()) @db.Uuid // pspTransactionId
+  merchantId        String            @db.Uuid
+  merchantOrderId   String // MERCHANT_ORDER_ID (tabela 1)
+  merchantTimestamp DateTime // MERCHANT_TIMESTAMP (tabela 1)
+  amount            Decimal           @db.Decimal(18, 2) // AMOUNT – ne menja se posle kreiranja
+  currency          String            @db.Char(3) // CURRENCY
+  status            TransactionStatus @default(CREATED)
+  checkoutToken     String            @unique // nasumičan deo linka za kupca
+  expiresAt         DateTime
+  finalizedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  merchant Merchant         @relation(fields: [merchantId], references: [id])
+  attempts PaymentAttempt[]
+
+  // Isti nalog prodavca = ista transakcija → nema dvostrukog plaćanja
+  @@unique([merchantId, merchantOrderId])
+  @@index([status, expiresAt])
+}
+
+enum AttemptStatus {
+  INITIATED
+  PENDING
+  SUCCESS
+  FAILED
+  ERROR
+  EXPIRED
+}
+
+// Jedan pokušaj plaćanja određenim načinom (kartica, QR...)
+model PaymentAttempt {
+  id                  String        @id @default(uuid()) @db.Uuid
+  transactionId       String        @db.Uuid
+  paymentMethodId     String        @db.Uuid
+  status              AttemptStatus @default(INITIATED)
+  stan                String // STAN – PSP ga šalje banci (tabela 2)
+  pspTimestamp        DateTime      @default(now()) // PSP_TIMESTAMP
+  externalId          String? // PAYMENT_ID od banke
+  externalUrl         String? // PAYMENT_URL od banke
+  globalTransactionId String?       @unique // od banke posle plaćanja
+  acquirerTimestamp   DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  transaction   Transaction   @relation(fields: [transactionId], references: [id])
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+
+  @@unique([stan, pspTimestamp])
 }

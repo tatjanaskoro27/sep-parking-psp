@@ -39,3 +39,34 @@ Content-Type: application/json
 ### Ko sam ja (sa pravim tokenom)
 GET {{baseUrl}}/auth/me
 Authorization: Bearer {{verify.response.body.accessToken}}
+### ===== PRODAVAC (API ključ iz Dashboard-a) =====
+@apiKey = OVDE_NALEPI_API_KLJUC_PRODAVCA
+
+### Nova transakcija
+# @name tx
+POST {{baseUrl}}/transactions
+Authorization: ApiKey {{apiKey}}
+Content-Type: application/json
+
+{
+  "merchantOrderId": "ORDER-001",
+  "merchantTimestamp": "2026-11-28T12:00:00Z",
+  "amount": "250.00",
+  "currency": "RSD"
+}
+
+### Isti nalog, drugi iznos (treba 409)
+POST {{baseUrl}}/transactions
+Authorization: ApiKey {{apiKey}}
+Content-Type: application/json
+
+{
+  "merchantOrderId": "ORDER-001",
+  "merchantTimestamp": "2026-11-28T12:00:00Z",
+  "amount": "999.00",
+  "currency": "RSD"
+}
+
+### Status transakcije
+GET {{baseUrl}}/transactions/{{tx.response.body.pspTransactionId}}
+Authorization: ApiKey {{apiKey}}
