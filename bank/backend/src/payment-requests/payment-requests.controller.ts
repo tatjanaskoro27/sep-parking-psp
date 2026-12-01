@@ -14,6 +14,13 @@ export class PaymentRequestsController {
     return this.service.create(dto);
   }
 
+  // PSP proverava konačan status plaćanja (zaštićeno ključem)
+  @Get('status/:paymentId')
+  @UseGuards(PspKeyGuard)
+  status(@Param('paymentId') paymentId: string) {
+    return this.service.status(paymentId);
+  }
+
   // Poziva stranica banke koju kupac otvori (javno, štiti ga nasumičan token)
   @Get(':urlToken')
   findByToken(@Param('urlToken') urlToken: string) {

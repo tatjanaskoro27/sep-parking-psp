@@ -127,4 +127,30 @@ export class PaymentRequestsService {
         : null,
     };
   }
+
+  // PSP proverava konačan status (ako poruka od banke nije stigla)
+  async status(paymentId: string) {
+    const request = await this.prisma.paymentRequest.findUnique({
+      where: { paymentId },
+      include: { transaction: true },
+    });
+    if (!request) {
+      throw new NotFoundException('Zahtev za plaćanje ne postoji');
+    }
+
+    let status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED' = 'PENDING';
+    if (request.transaction) {
+      status = request.transaction.status === 'RESERVED' ? 'SUCCESS' : 'FAILED';
+    } else if (request.status === 'EXPIRED' || request.expiresAt < new Date()) {
+      status = 'EXPIRED';
+    }
+
+    return {
+      paymentId: request.paymentId,
+      stan: request.stan,
+      status,
+      globalTransactionId: request.transaction?.globalTransactionId ?? null,
+      acquirerTimestamp: request.transaction?.acquirerTimestamp ?? null,
+    };
+  }
 }
