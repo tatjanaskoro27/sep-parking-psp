@@ -45,3 +45,30 @@ Content-Type: application/json
 
 ### Bez tokena (treba 401)
 GET {{baseUrl}}/vehicles
+
+### ===== PLAĆANJE PARKINGA =====
+# Prvo: "Prijava" (gore) i "Dodaj vozilo", pa ovde upiši id vozila
+@vehicleId = OVDE_ID_VOZILA
+
+### Novi nalog (dobiješ checkoutUrl – otvori ga u browseru)
+# @name order
+POST {{baseUrl}}/orders
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "vehicleId": "{{vehicleId}}",
+  "zoneId": "ZONA-1",
+  "durationMin": 60,
+  "amount": "120.00",
+  "currency": "RSD",
+  "idempotencyKey": "{{$guid}}"
+}
+
+### Status naloga (posle plaćanja: PAID + session)
+GET {{baseUrl}}/orders/{{order.response.body.orderId}}
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Moje parking sesije
+GET {{baseUrl}}/sessions
+Authorization: Bearer {{login.response.body.accessToken}}
