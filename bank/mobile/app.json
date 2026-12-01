@@ -18,8 +18,14 @@
       },
       "predictiveBackGestureEnabled": false
     },
-    "web": {
+        "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        { "cameraPermission": "Kamera je potrebna za skeniranje IPS QR koda." }
+      ]
+    ]
   }
 }
