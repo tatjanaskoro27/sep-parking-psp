@@ -8,6 +8,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { LoginPage } from './pages/LoginPage';
 import { PaymentMethodsPage } from './pages/PaymentMethodsPage';
+import { ResultPage } from './pages/ResultPage';
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
 
           {/* Javno – kupac ne mora da bude prijavljen */}
           <Route path="/checkout/:token" element={<CheckoutPage />} />
+          <Route path="/result/:paymentId" element={<ResultPage />} />
 
           {/* Sve ispod traži prijavu i ima zajednički meni (Layout) */}
           <Route element={<ProtectedRoute />}>

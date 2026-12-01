@@ -7,6 +7,7 @@ import type {
   InitPaymentInput,
   InitPaymentResult,
   PaymentPlugin,
+  PaymentStatusResult,
 } from '../payment-plugin.interface.js';
 
 // Kartica i QR idu preko iste banke (Acquirer). Razlika je samo u tome
@@ -57,5 +58,22 @@ export class BankPlugin implements PaymentPlugin {
       paymentUrl: string;
     };
     return { redirectUrl: data.paymentUrl, externalId: data.paymentId };
+  }
+
+  // Pitaj banku za konačan status (MERCHANT_ID + STAN + PSP_TIMESTAMP → PAYMENT_ID)
+  async checkStatus(externalId: string): Promise<PaymentStatusResult> {
+    const bankUrl = process.env.BANK_API_URL ?? 'http://localhost:3003/api';
+    let response: Response;
+    try {
+      response = await fetch(`${bankUrl}/payment-requests/status/${externalId}`, {
+        headers: { 'X-Psp-Key': process.env.BANK_API_KEY ?? '' },
+      });
+    } catch {
+      throw new BadGatewayException('Banka trenutno nije dostupna');
+    }
+    if (!response.ok) {
+      throw new BadGatewayException(`Banka je odgovorila ${response.status}`);
+    }
+    return (await response.json()) as PaymentStatusResult;
   }
 }
