@@ -51,7 +51,7 @@ model ParkingOrder {
   idempotencyKey   String      @unique // od frontenda – štiti od duplog klika
   userId           String      @db.Uuid
   vehicleId        String      @db.Uuid
-  zoneId           String // TODO (Aleksandra): veza sa modelom Zone
+  zoneId           String      @db.Uuid
   durationMin      Int
   amount           Decimal     @db.Decimal(12, 2)
   currency         String      @db.Char(3)
@@ -64,6 +64,7 @@ model ParkingOrder {
 
   user    User            @relation(fields: [userId], references: [id])
   vehicle Vehicle         @relation(fields: [vehicleId], references: [id])
+  zone    Zone            @relation(fields: [zoneId], references: [id])
   session ParkingSession?
 
   @@index([status, createdAt])
@@ -76,7 +77,7 @@ model ParkingSession {
   userId    String   @db.Uuid
   vehicleId String   @db.Uuid
   plate     String // snimak tablice u trenutku parkiranja
-  zoneId    String
+  zoneId    String   @db.Uuid
   startAt   DateTime
   endAt     DateTime
   createdAt DateTime @default(now())
@@ -84,6 +85,70 @@ model ParkingSession {
   order   ParkingOrder @relation(fields: [orderId], references: [id])
   user    User         @relation(fields: [userId], references: [id])
   vehicle Vehicle      @relation(fields: [vehicleId], references: [id])
+  zone    Zone         @relation(fields: [zoneId], references: [id])
 
   @@index([userId, endAt])
+}
+
+// ---------------------------------------------------------------
+//  Zone / lokacije, radno vreme naplate i cenovnik
+// ---------------------------------------------------------------
+
+enum ZoneType {
+  ZONE // ulična zona (crvena, žuta...)
+  LOCATION // konkretna lokacija (garaža, parkiralište)
+}
+
+model Zone {
+  id       String   @id @default(uuid()) @db.Uuid
+  code     String   @unique // npr. NS-CRVENA
+  name     String
+  type     ZoneType
+  address  String?
+  timezone String   @default("Europe/Belgrade")
+  currency String   @default("RSD") @db.Char(3)
+
+  // Pravila trajanja (u minutima)
+  minDurationMin      Int // najkraće što se može kupiti
+  maxDurationMin      Int // najduže u jednoj kupovini
+  durationStepMin     Int     @default(15) // dozvoljeni intervali: 15, 30, 45...
+  maxTotalDurationMin Int // ukupno najviše (početno + produženja)
+  extensionAllowed    Boolean @default(true)
+  maxExtensions       Int     @default(0) // 0 = bez ograničenja broja
+
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  billingHours ZoneBillingHours[]
+  priceRules   PriceRule[]
+  orders       ParkingOrder[]
+  sessions     ParkingSession[]
+}
+
+// Radno vreme naplate. Van ovih intervala parking je besplatan.
+model ZoneBillingHours {
+  id          String @id @default(uuid()) @db.Uuid
+  zoneId      String @db.Uuid
+  dayOfWeek   Int // 1 = ponedeljak ... 7 = nedelja
+  startMinute Int // minut u danu: 7:00 = 420
+  endMinute   Int // 21:00 = 1260 (ne uključujući)
+
+  zone Zone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId, dayOfWeek])
+}
+
+// Cenovnik: cena po satu zavisi od zone, dana i doba dana
+model PriceRule {
+  id           String  @id @default(uuid()) @db.Uuid
+  zoneId       String  @db.Uuid
+  dayOfWeek    Int? // null = važi svaki dan
+  startMinute  Int
+  endMinute    Int
+  pricePerHour Decimal @db.Decimal(12, 2)
+
+  zone Zone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
 }
