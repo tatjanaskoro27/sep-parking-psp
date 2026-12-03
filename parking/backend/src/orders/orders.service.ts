@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PspService } from '../psp/psp.service.js';
 import { SessionsService } from '../sessions/sessions.service.js';
+import { ZonesService } from '../zones/zones.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 
 @Injectable()
@@ -18,6 +19,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly psp: PspService,
     private readonly sessions: SessionsService,
+    private readonly zones: ZonesService,
   ) {}
 
   // Korisnik klikne "Plati": napravi nalog i traži od PSP-a link za plaćanje
@@ -38,6 +40,9 @@ export class OrdersService {
       throw new NotFoundException('Vozilo ne postoji');
     }
 
+    // Cena iz cenovnika zone (proverava i pravila trajanja i radno vreme)
+    const quote = await this.zones.quote(dto.zoneId, dto.durationMin);
+
     const order = await this.prisma.parkingOrder.create({
       data: {
         merchantOrderId: `PRK-${randomBytes(8).toString('hex').toUpperCase()}`,
@@ -46,8 +51,8 @@ export class OrdersService {
         vehicleId: vehicle.id,
         zoneId: dto.zoneId,
         durationMin: dto.durationMin,
-        amount: dto.amount,
-        currency: dto.currency,
+        amount: quote.amount,
+        currency: quote.currency,
       },
     });
 

@@ -4,6 +4,7 @@ import { ZonesService } from './zones.service.js';
 
 @Module({
   controllers: [ZonesController],
-  providers: [ZonesService]
+  providers: [ZonesService],
+  exports: [ZonesService], // koristi ga modul naloga za obračun cene
 })
 export class ZonesModule {}
