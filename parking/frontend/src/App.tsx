@@ -1,32 +1,33 @@
-import { useEffect, useState } from 'react'
-import './App.css'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './auth/AuthProvider';
+import { ProtectedRoute } from './auth/ProtectedRoute';
+import { Layout } from './components/Layout';
+import { LoginPage } from './pages/LoginPage';
+import { ParkPage } from './pages/ParkPage';
+import { PaymentReturnPage } from './pages/PaymentReturnPage';
+import { SessionsPage } from './pages/SessionsPage';
+import { VehiclesPage } from './pages/VehiclesPage';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'
-
-type Health = { service: string; status: string; time: string }
-
-function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetch(`${API_URL}/health`)
-      .then((r) => r.json())
-      .then(setHealth)
-      .catch(() => setError('Bekend nije dostupan'))
-  }, [])
-
+export default function App() {
   return (
-    <main className="app">
-      <h1>Online parking</h1>
-      <p>Korisnička aplikacija: zone, vozila, parking sesije, plaćanje.</p>
-      <section className="status">
-        {health && <span className="ok">✔ {health.service}: {health.status}</span>}
-        {error && <span className="err">✖ {error}</span>}
-        {!health && !error && <span>Proveravam bekend…</span>}
-      </section>
-    </main>
-  )
-}
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
 
-export default App
+          <Route element={<ProtectedRoute />}>
+            <Route element={<Layout />}>
+              <Route path="/park" element={<ParkPage />} />
+              <Route path="/vehicles" element={<VehiclesPage />} />
+              <Route path="/sessions" element={<SessionsPage />} />
+              {/* SUCCESS / FAILED / ERROR URL koje PSP koristi za povratak */}
+              <Route path="/payment/:result" element={<PaymentReturnPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/park" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
