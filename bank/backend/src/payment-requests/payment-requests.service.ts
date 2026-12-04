@@ -46,20 +46,21 @@ export class PaymentRequestsService {
       };
     }
 
-    // QR: IPS NBS podržava samo dinare → preračunaj po kursnoj listi banke
-    let rsdAmount: string | null = null;
-    let fxRate: string | null = null;
-    let qrPayload: string | null = null;
+    // Računi kupaca su u dinarima, a IPS NBS QR podržava samo dinare
+    // → iznos preračunavamo po kursnoj listi banke (za karticu i za QR)
+    const rate = await this.prisma.exchangeRate.findUnique({
+      where: { currency: dto.currency },
+    });
+    if (!rate) {
+      throw new BadRequestException(`Nema kursa za valutu ${dto.currency}`);
+    }
+    const fxRate = rate.rateToRsd.toFixed(6);
+    const rsdAmount = new Prisma.Decimal(dto.amount)
+      .mul(rate.rateToRsd)
+      .toFixed(2);
 
+    let qrPayload: string | null = null;
     if (dto.method === 'QR') {
-      const rate = await this.prisma.exchangeRate.findUnique({
-        where: { currency: dto.currency },
-      });
-      if (!rate) {
-        throw new BadRequestException(`Nema kursa za valutu ${dto.currency}`);
-      }
-      fxRate = rate.rateToRsd.toFixed(6);
-      rsdAmount = new Prisma.Decimal(dto.amount).mul(rate.rateToRsd).toFixed(2);
       qrPayload = buildIpsPayload({
         account: merchant.account.accountNumber,
         name: merchant.name,

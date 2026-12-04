@@ -22,7 +22,7 @@ model BankCustomer {
 // Račun u banci. Kupci i prodavci su u istoj banci (po specifikaciji).
 model Account {
   id            String   @id @default(uuid()) @db.Uuid
-  accountNumber String   @unique // 18 cifara, poslednje 2 = kontrolni broj
+  accountNumber String   @unique // 18 cifara, npr. 105000000000012345 (poslednje 2 = kontrolni broj)
   ownerName     String
   customerId    String?  @db.Uuid // prazno za račune firmi (prodavaca)
   currency      String   @default("RSD") @db.Char(3)
@@ -32,6 +32,7 @@ model Account {
 
   customer  BankCustomer?      @relation(fields: [customerId], references: [id])
   merchants AcquirerMerchant[]
+  cards     Card[]
   debits    BankTransaction[]  @relation("payer")
   credits   BankTransaction[]  @relation("payee")
 }
@@ -53,6 +54,30 @@ model ExchangeRate {
   currency  String   @id @db.Char(3)
   rateToRsd Decimal  @db.Decimal(18, 6)
   updatedAt DateTime @updatedAt
+}
+
+enum CardBrand {
+  VISA
+  MASTERCARD
+  DINACARD
+}
+
+// Platna kartica vezana za račun kupca.
+// PCI DSS: broj kartice (PAN) i CVV se NIKAD ne čuvaju u čitljivom obliku –
+// čuvamo samo HMAC "otisak" (za proveru) i poslednje 4 cifre (za prikaz).
+model Card {
+  id          String    @id @default(uuid()) @db.Uuid
+  accountId   String    @db.Uuid
+  panHash     String    @unique // HMAC-SHA256 broja kartice
+  last4       String    @db.Char(4)
+  brand       CardBrand
+  holderName  String // CARD_HOLDER_NAME, npr. PETAR PETROVIC
+  expiryMonth Int
+  expiryYear  Int // 4 cifre, npr. 2029
+  cvvHash     String // HMAC(PAN:CVV) – simulira proveru koju radi banka izdavalac
+  createdAt   DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id])
 }
 
 enum PaymentMethod {
@@ -80,7 +105,8 @@ model PaymentRequest {
   status       PaymentRequestStatus @default(CREATED)
   expiresAt    DateTime
 
-  // Samo za QR: IPS NBS podržava isključivo RSD → konverzija po kursu
+  // Iznos u dinarima po kursu banke (računi kupaca su u RSD;
+  // IPS NBS QR takođe podržava isključivo RSD)
   rsdAmount Decimal? @db.Decimal(18, 2)
   fxRate    Decimal? @db.Decimal(18, 6)
   qrPayload String?
@@ -108,6 +134,7 @@ model BankTransaction {
   amount              Decimal      @db.Decimal(18, 2) // skinuto sa računa kupca (RSD)
   status              BankTxStatus
   declineReason       String?
+  cardLast4           String?      @db.Char(4) // samo kod kartice, za evidenciju
   acquirerTimestamp   DateTime     @default(now()) // ACQUIRER_TIMESTAMP
 
   paymentRequest PaymentRequest @relation(fields: [paymentRequestId], references: [id])

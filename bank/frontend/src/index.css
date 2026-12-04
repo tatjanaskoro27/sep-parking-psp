@@ -9,3 +9,20 @@ h1 { font-size: 1.3rem; margin: 0 0 1rem; color: #0c447c; }
 .muted { color: #6b7280; font-size: .9rem; }
 .ok { color: #15803d; }
 .error { color: #b91c1c; }
+
+/* Forma za karticu */
+.card-form { text-align: left; margin-top: 1rem; }
+.card-form label { display: block; margin-bottom: .9rem; font-size: .9rem; }
+.card-form input { display: block; width: 100%; margin-top: .3rem; padding: .6rem; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; letter-spacing: .03em; }
+.card-form small { display: block; margin-top: .25rem; }
+.card-form button { width: 100%; padding: .75rem; border: none; border-radius: 8px; background: #0c447c; color: white; font-size: 1rem; cursor: pointer; }
+.card-form button:disabled { opacity: .6; cursor: not-allowed; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+/* "Logoi" prihvaćenih kartica */
+.brands { display: flex; gap: .5rem; justify-content: center; margin-bottom: 1.2rem; }
+.brand { padding: .35rem .7rem; border-radius: 6px; font-weight: 700; font-size: .85rem; color: white; transition: opacity .2s; }
+.brand-visa { background: #1a1f71; font-style: italic; }
+.brand-mastercard { background: linear-gradient(90deg, #eb001b 50%, #f79e1b 50%); }
+.brand-dinacard { background: #00529b; }
+.brand.dim { opacity: .25; }

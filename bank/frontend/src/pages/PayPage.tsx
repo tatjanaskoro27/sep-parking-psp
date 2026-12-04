@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { api, ApiError } from '../api/client';
+import { CardForm } from '../components/CardForm';
 
 interface PaymentRequest {
   paymentId: string;
@@ -23,6 +24,7 @@ export function PayPage() {
   const { token } = useParams();
   const [request, setRequest] = useState<PaymentRequest | null>(null);
   const [error, setError] = useState('');
+  const [cardResult, setCardResult] = useState<{ message: string; ok: boolean } | null>(null);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -33,11 +35,13 @@ export function PayPage() {
         setRequest(data);
 
         if (data.status === 'CREATED') {
-          // Kupac plaća na telefonu → proveravaj status na svake 3 sekunde
-          timer = window.setTimeout(load, 3000);
+          // QR: kupac plaća na telefonu → proveravaj status na svake 3 sekunde
+          if (data.method === 'QR') {
+            timer = window.setTimeout(load, 3000);
+          }
         } else {
           // Plaćeno (uspešno ili ne) ili isteklo → nazad na PSP
-          window.setTimeout(() => {
+          timer = window.setTimeout(() => {
             window.location.href = `${PSP_RESULT_URL}/${data.paymentId}`;
           }, 1500);
         }
@@ -49,6 +53,16 @@ export function PayPage() {
     load();
     return () => window.clearTimeout(timer); // čišćenje kad se stranica zatvori
   }, [token]);
+
+  // Kartica: banka je odgovorila → pokaži rezultat i vrati kupca na PSP
+  function finishCard(message: string, ok: boolean) {
+    setCardResult({ message, ok });
+    if (request) {
+      window.setTimeout(() => {
+        window.location.href = `${PSP_RESULT_URL}/${request.paymentId}`;
+      }, 2000);
+    }
+  }
 
   if (error) {
     return (
@@ -69,18 +83,18 @@ export function PayPage() {
       <div className="card">
         <h1>Banka – plaćanje</h1>
         <p className="muted">Primalac: {request.merchantName}</p>
+        {/* Iznos se samo prikazuje – nije polje koje kupac može da menja */}
         <p className="amount">
           {request.amount} {request.currency}
         </p>
+        {request.currency !== 'RSD' && request.rsdAmount && (
+          <p className="muted">
+            Sa računa se skida: <b>{request.rsdAmount} RSD</b> (po kursu banke)
+          </p>
+        )}
 
         {request.status === 'CREATED' && request.method === 'QR' && (
           <>
-            {request.currency !== 'RSD' && (
-              <p className="muted">
-                Iznos za plaćanje: <b>{request.rsdAmount} RSD</b> (po kursu
-                banke)
-              </p>
-            )}
             <p>Skeniraj QR kod mobilnom aplikacijom svoje banke:</p>
             {request.qrImage && (
               <img className="qr" src={request.qrImage} alt="IPS QR kod" />
@@ -92,8 +106,19 @@ export function PayPage() {
           </>
         )}
 
-        {request.status === 'CREATED' && request.method === 'CARD' && (
-          <p className="muted">Plaćanje karticom – forma (Aleksandra)</p>
+        {request.status === 'CREATED' && request.method === 'CARD' && !cardResult && token && (
+          <CardForm
+            urlToken={token}
+            expiresAt={request.expiresAt}
+            onFinished={finishCard}
+          />
+        )}
+
+        {cardResult && (
+          <p className={cardResult.ok ? 'ok' : 'error'}>
+            {cardResult.ok ? '✔ ' : '✖ '}
+            {cardResult.message} – vraćam te na prodavca…
+          </p>
         )}
 
         {request.status === 'COMPLETED' && (
