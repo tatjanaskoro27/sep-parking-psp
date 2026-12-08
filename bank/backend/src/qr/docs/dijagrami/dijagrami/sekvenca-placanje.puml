@@ -1,0 +1,70 @@
+@startuml sekvenca-placanje
+title Dijagram sekvenci – plaćanje parkinga (kartica ili QR) i aktivacija sesije
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign left
+autonumber
+
+actor "Vozač /\nkupac" as K
+participant "Parking\nfrontend" as PF
+participant "Parking\nbekend" as PB
+participant "PSP\n(checkout + core)" as S
+participant "Banka\n(frontend + bekend)" as B
+participant "Mobilna app\nbanke" as M
+
+== Kreiranje naloga ==
+K -> PF : bira vozilo, zonu, trajanje
+PF -> PB : GET /zones/:id/quote
+PB --> PF : cena (računa server)
+K -> PF : klik „Plati"
+PF -> PB : POST /orders (vozilo, zona, trajanje, idempotencyKey)
+PB -> PB : ponovo računa cenu,\nnalog PAYMENT_PENDING
+PB -> S : POST /transactions\n(API ključ, AMOUNT, CURRENCY,\nMERCHANT_ORDER_ID, MERCHANT_TIMESTAMP)
+S -> S : provera API ključa,\nTransaction CREATED
+S --> PB : checkoutUrl
+PB --> PF : checkoutUrl
+PF -> S : preusmeravanje kupca na PSP
+
+== Izbor načina plaćanja ==
+S -> K : prikaz aktivnih načina plaćanja
+K -> S : bira karticu ili QR
+S -> B : POST /payment-requests (X-Psp-Key,\nMERCHANT_ID, AMOUNT, CURRENCY, STAN, PSP_TIMESTAMP)
+B -> B : provera PSP-a i MERCHANT_ID,\nkonverzija u RSD
+B --> S : PAYMENT_URL, PAYMENT_ID
+S -> B : preusmeravanje kupca na PAYMENT_URL
+
+== Plaćanje u banci (razlika je samo u ovom koraku) ==
+alt Kartica
+  K -> B : PAN, MM/YY, CVV, ime
+  B -> B : Luhn, datum, forma važeća,\nzauzimanje forme (1 pokušaj),\nprovera kartice (HMAC)
+else QR kod
+  B -> K : prikaz IPS NBS QR koda
+  K -> M : skenira QR
+  M -> B : POST /qr/validate
+  B --> M : primalac i iznos
+  K -> M : potvrđuje
+  M -> B : POST /qr/pay
+end
+B -> B : rezervacija sredstava\n(balance >= iznos), BankTransaction
+B -> S : POST /bank/callback (X-Bank-Key,\nstatus, STAN, GLOBAL_TRANSACTION_ID,\nACQUIRER_TIMESTAMP)
+S -> S : Transaction SUCCESS / FAILED
+
+== Obaveštenje i aktivacija sesije ==
+S -> PB : webhook (pspTransactionId)
+PB -> S : GET /transactions/:id (API ključ)
+S --> PB : status, iznos, valuta
+alt SUCCESS i iznos se poklapa
+  PB -> PB : nalog PAID,\nkreira ParkingSession (samo jednom)
+else neuspeh / istek
+  PB -> PB : nalog FAILED, sesija se NE pravi
+end
+S -> PF : preusmeravanje na SUCCESS / FAILED / ERROR URL
+PF -> PB : GET /orders/:id (proverava pravi status)
+PB --> PF : PAID + sesija
+PF -> K : „Parking je aktivan"
+
+note over S, B
+  Ako callback od banke ne stigne: PSP na 15 s sam pita banku za status.
+  Ako webhook ne stigne: parking na 30 s sam pita PSP za status.
+end note
+@enduml

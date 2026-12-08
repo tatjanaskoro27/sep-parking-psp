@@ -1,0 +1,89 @@
+@startuml model-psp
+title Model podataka – PSP baza
+skinparam shadowing false
+skinparam defaultFontName Arial
+hide circle
+skinparam linetype ortho
+
+entity Client {
+  * id : uuid <<PK>>
+  --
+  name : string
+  contactEmail : string
+  status : ACTIVE | SUSPENDED
+}
+entity PortalUser {
+  * id : uuid <<PK>>
+  --
+  email : string <<unique>>
+  passwordHash : string (bcrypt)
+  role : SUPER_ADMIN | CLIENT_ADMIN
+  clientId : uuid? <<FK>>
+  mfaEnabled : bool
+  mfaSecret : string?
+  mustChangePassword : bool
+  failedLoginCount : int
+  lockedUntil : datetime?
+}
+entity Merchant {
+  * id : uuid <<PK>>
+  --
+  clientId : uuid <<FK>>
+  merchantId : string <<unique>>
+  bankMerchantId : string?
+  name : string
+  apiKeyPrefix : string <<unique>>
+  apiKeyHash : string (SHA-256)
+  webhookUrl, successUrl,
+  failedUrl, errorUrl : string
+}
+entity PaymentMethod {
+  * id : uuid <<PK>>
+  --
+  code : CARD | QR | PAYPAL | CRYPTO
+  name : string
+  enabled : bool
+}
+entity MerchantPaymentMethod {
+  * merchantId : uuid <<PK, FK>>
+  * paymentMethodId : uuid <<PK, FK>>
+  --
+  active : bool
+  activatedAt, deactivatedAt : datetime
+}
+entity Transaction {
+  * id : uuid <<PK>> (pspTransactionId)
+  --
+  merchantId : uuid <<FK>>
+  merchantOrderId : string
+  merchantTimestamp : datetime
+  amount : decimal(18,2)
+  currency : char(3)
+  status : CREATED | PENDING | SUCCESS |
+           FAILED | ERROR | CANCELLED | EXPIRED
+  checkoutToken : string <<unique>>
+  expiresAt : datetime
+  <<unique (merchantId, merchantOrderId)>>
+}
+entity PaymentAttempt {
+  * id : uuid <<PK>>
+  --
+  transactionId : uuid <<FK>>
+  paymentMethodId : uuid <<FK>>
+  status : INITIATED | PENDING | SUCCESS | ...
+  stan : string
+  pspTimestamp : datetime
+  externalId : string? (PAYMENT_ID)
+  externalUrl : string? (PAYMENT_URL)
+  globalTransactionId : string? <<unique>>
+  acquirerTimestamp : datetime?
+}
+
+Client ||--o{ Merchant
+Client ||--o{ PortalUser
+Merchant ||--o{ MerchantPaymentMethod
+PaymentMethod ||--o{ MerchantPaymentMethod
+Merchant ||--o{ Transaction
+Transaction ||--o{ PaymentAttempt
+PaymentMethod ||--o{ PaymentAttempt
+@enduml
