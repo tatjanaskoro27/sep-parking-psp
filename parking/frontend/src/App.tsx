@@ -6,7 +6,6 @@ import { LoginPage } from './pages/LoginPage';
 import { ParkPage } from './pages/ParkPage';
 import { PaymentReturnPage } from './pages/PaymentReturnPage';
 import { SessionsPage } from './pages/SessionsPage';
-import { VehiclesPage } from './pages/VehiclesPage';
 
 export default function App() {
   return (
@@ -18,7 +17,6 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/park" element={<ParkPage />} />
-              <Route path="/vehicles" element={<VehiclesPage />} />
               <Route path="/sessions" element={<SessionsPage />} />
               {/* SUCCESS / FAILED / ERROR URL koje PSP koristi za povratak */}
               <Route path="/payment/:result" element={<PaymentReturnPage />} />

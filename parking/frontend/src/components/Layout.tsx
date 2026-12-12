@@ -10,7 +10,6 @@ export function Layout() {
         <nav>
           <NavLink to="/park">Parkiraj</NavLink>
           <NavLink to="/sessions">Moje sesije</NavLink>
-          <NavLink to="/vehicles">Vozila</NavLink>
           <button className="secondary" onClick={logout}>
             Odjava
           </button>

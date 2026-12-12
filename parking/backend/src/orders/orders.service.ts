@@ -11,6 +11,10 @@ import { SessionsService } from '../sessions/sessions.service.js';
 import { ZonesService } from '../zones/zones.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 
+// PSP ima rok od 15 min za plaćanje, a mi dodajemo rezervu.
+// Posle toga nalog koji i dalje nema konačan status zatvaramo kao neuspeo.
+const PENDING_TIMEOUT_MIN = 20;
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -111,6 +115,9 @@ export class OrdersService {
       return;
     }
 
+    const isStale =
+      Date.now() - order.createdAt.getTime() > PENDING_TIMEOUT_MIN * 60 * 1000;
+
     if (transaction.status === 'SUCCESS') {
       await this.sessions.activate(order.id);
     } else if (
@@ -121,7 +128,15 @@ export class OrdersService {
         where: { id: order.id, status: 'PAYMENT_PENDING' },
         data: { status: 'FAILED' },
       });
+    } else if (isStale) {
+      // PSP i dalje nema konačan status, a rok za plaćanje je prošao.
+      // PSP sam ne zatvara transakciju, pa je zatvaramo mi → sesija se NE aktivira
+      this.logger.warn(`Nalog ${order.id} istekao bez konačnog statusa`);
+      await this.prisma.parkingOrder.updateMany({
+        where: { id: order.id, status: 'PAYMENT_PENDING' },
+        data: { status: 'FAILED' },
+      });
     }
-    // CREATED / PENDING → još se čeka
+    // CREATED / PENDING i nije isteklo → još se čeka
   }
 }
