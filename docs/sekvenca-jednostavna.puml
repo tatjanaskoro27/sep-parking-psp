@@ -1,0 +1,27 @@
+@startuml sekvenca-jednostavna
+title Dijagram sekvenci – plaćanje parkinga
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+autonumber
+
+actor Kupac as K
+participant Parking as P
+participant PSP as S
+participant Banka as B
+
+K -> P : izabere zonu i trajanje, klikne „Plati"
+P -> P : izračuna cenu, napravi nalog
+P -> S : „naplati 120 RSD" (API ključ)
+S -> K : „kartica ili QR?"
+K -> S : izabere
+S -> B : „daj link za plaćanje"
+B --> S : link (PAYMENT_URL)
+K -> B : plati karticom ili QR kodom
+B -> B : proveri i rezerviše novac
+B -> S : „plaćeno"
+S -> P : „plaćeno"
+P -> S : „da li je stvarno plaćeno?"
+S --> P : „da"
+P -> K : parking je aktivan
+@enduml

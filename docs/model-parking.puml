@@ -1,0 +1,84 @@
+@startuml model-parking
+title Model podataka – parking baza
+skinparam shadowing false
+skinparam defaultFontName Arial
+hide circle
+skinparam linetype ortho
+
+entity User {
+  * id : uuid <<PK>>
+  --
+  email : string <<unique>>
+  passwordHash : string (bcrypt)
+  firstName, lastName : string
+  notifyMinutesBefore : int = 5
+}
+entity Vehicle {
+  * id : uuid <<PK>>
+  --
+  userId : uuid <<FK>>
+  plate : string
+  label : string?
+  deletedAt : datetime?
+  <<unique (userId, plate)>>
+}
+entity Zone {
+  * id : uuid <<PK>>
+  --
+  code : string <<unique>>
+  name : string
+  type : ZONE | LOCATION
+  timezone : string
+  currency : char(3)
+  minDurationMin, maxDurationMin : int
+  durationStepMin : int
+  maxTotalDurationMin : int
+  extensionAllowed : bool
+  maxExtensions : int
+}
+entity ZoneBillingHours {
+  * id : uuid <<PK>>
+  --
+  zoneId : uuid <<FK>>
+  dayOfWeek : int (1-7)
+  startMinute, endMinute : int
+}
+entity PriceRule {
+  * id : uuid <<PK>>
+  --
+  zoneId : uuid <<FK>>
+  dayOfWeek : int? (null = svaki dan)
+  startMinute, endMinute : int
+  pricePerHour : decimal(12,2)
+}
+entity ParkingOrder {
+  * id : uuid <<PK>>
+  --
+  merchantOrderId : string <<unique>>
+  idempotencyKey : string <<unique>>
+  userId, vehicleId, zoneId : uuid <<FK>>
+  durationMin : int
+  amount : decimal(12,2)
+  currency : char(3)
+  status : PAYMENT_PENDING | PAID | FAILED
+  pspTransactionId : string? <<unique>>
+  paidAt : datetime?
+}
+entity ParkingSession {
+  * id : uuid <<PK>>
+  --
+  orderId : uuid <<FK, unique>>
+  userId, vehicleId, zoneId : uuid <<FK>>
+  plate : string
+  startAt, endAt : datetime
+}
+
+User ||--o{ Vehicle
+User ||--o{ ParkingOrder
+User ||--o{ ParkingSession
+Vehicle ||--o{ ParkingOrder
+Zone ||--o{ ZoneBillingHours
+Zone ||--o{ PriceRule
+Zone ||--o{ ParkingOrder
+ParkingOrder ||--o| ParkingSession
+@enduml

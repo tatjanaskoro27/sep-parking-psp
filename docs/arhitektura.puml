@@ -1,0 +1,68 @@
+@startuml arhitektura
+title Arhitektura sistema – parking, PSP i banka
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam packageStyle rectangle
+left to right direction
+
+actor "Vozač\n(kupac parkinga)" as vozac
+actor "Admin PSP-a /\nklijent (firma)" as admin
+actor "Kupac u banci\n(vlasnik kartice/računa)" as kupac
+
+package "Online parking sistem (prodavac)" {
+  [Parking frontend\nReact :5173] as PF
+  [Parking bekend\nNestJS :3001] as PB
+  database "parking DB\nPostgreSQL :5433" as PDB
+}
+
+package "PSP – Payment Service Provider" {
+  [PSP frontend\nDashboard + checkout\nReact :5174] as SF
+  [PSP core\nNestJS :3002] as SB
+  database "psp DB\nPostgreSQL :5434" as SDB
+  [Plug-in: banka\n(kartica, QR)] as PLUG
+  [Plug-in: PayPal\n(KO)] as PP #EEEEEE
+  [Plug-in: kripto\n(KO)] as CR #EEEEEE
+}
+
+package "Banka prodavca (Acquirer)" {
+  [Banka frontend\nforma kartice / QR\nReact :5175] as BF
+  [Banka bekend\nNestJS :3003] as BB
+  database "bank DB\nPostgreSQL :5435" as BDB
+  [Mobilna aplikacija banke\nReact Native (Expo)] as MOB
+}
+
+vozac --> PF : bira zonu,\nvozilo, trajanje
+admin --> SF : klijenti, prodavci,\nnačini plaćanja (MFA)
+kupac --> BF : unosi karticu
+kupac --> MOB : skenira QR
+
+PF --> PB : REST + JWT
+PB --> PDB
+SF --> SB : REST + JWT
+SB --> SDB
+BF --> BB : REST
+MOB --> BB : REST + JWT
+BB --> BDB
+
+PB --> SB : 1
+SB --> PLUG
+SB ..> PP
+SB ..> CR
+PLUG --> BB : 2
+BB --> SB : 3
+SB --> PB : 4
+PB --> SB : 5
+
+PF ..> SF : preusmeravanje\nna izbor plaćanja
+SF ..> BF : preusmeravanje\nna PAYMENT_URL
+legend right
+  <b>Komunikacija između bekenda</b>
+  1. Parking → PSP: zahtev za transakciju (API ključ, AMOUNT, CURRENCY, MERCHANT_ORDER_ID, MERCHANT_TIMESTAMP)
+  2. PSP → Banka: zahtev za PAYMENT_URL i PAYMENT_ID (X-Psp-Key, MERCHANT_ID, STAN, PSP_TIMESTAMP)
+  3. Banka → PSP: rezultat plaćanja (X-Bank-Key, STAN, GLOBAL_TRANSACTION_ID, ACQUIRER_TIMESTAMP)
+  4. PSP → Parking: webhook da se status promenio
+  5. Parking → PSP: provera stvarnog statusa pre aktivacije sesije (API ključ)
+  Isprekidane strelice: preusmeravanje kupca u browseru. Sivo: planirano za KO.
+endlegend
+@enduml

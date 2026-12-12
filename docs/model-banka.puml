@@ -1,0 +1,85 @@
+@startuml model-banka
+title Model podataka – baza banke (Acquirer)
+skinparam shadowing false
+skinparam defaultFontName Arial
+hide circle
+skinparam linetype ortho
+
+entity BankCustomer {
+  * id : uuid <<PK>>
+  --
+  username : string <<unique>>
+  passwordHash : string (bcrypt)
+  fullName : string
+}
+entity Account {
+  * id : uuid <<PK>>
+  --
+  accountNumber : string(18) <<unique>> (mod 97)
+  ownerName : string
+  customerId : uuid? <<FK>>
+  currency : char(3)
+  balance : decimal(18,2)
+  reserved : decimal(18,2)
+}
+entity Card {
+  * id : uuid <<PK>>
+  --
+  accountId : uuid <<FK>>
+  panHash : string <<unique>> (HMAC-SHA256)
+  last4 : char(4)
+  brand : VISA | MASTERCARD | DINACARD
+  holderName : string
+  expiryMonth, expiryYear : int
+  cvvHash : string (HMAC)
+}
+entity AcquirerMerchant {
+  * id : uuid <<PK>>
+  --
+  merchantId : string <<unique>> (BNK-PARKING-01)
+  name : string
+  accountId : uuid <<FK>>
+}
+entity ExchangeRate {
+  * currency : char(3) <<PK>>
+  --
+  rateToRsd : decimal(18,6)
+}
+entity PaymentRequest {
+  * id : uuid <<PK>>
+  --
+  paymentId : string <<unique>> (PAYMENT_ID)
+  urlToken : string <<unique>> (PAYMENT_URL)
+  merchantId : uuid <<FK>>
+  stan : string
+  pspTimestamp : datetime
+  amount : decimal(18,2)
+  currency : char(3)
+  method : CARD | QR
+  status : CREATED | COMPLETED | EXPIRED
+  expiresAt : datetime
+  rsdAmount, fxRate : decimal?
+  qrPayload : string?
+  <<unique (merchantId, stan, pspTimestamp)>>
+}
+entity BankTransaction {
+  * id : uuid <<PK>>
+  --
+  globalTransactionId : string <<unique>>
+  paymentRequestId : uuid <<FK, unique>>
+  payerAccountId : uuid? <<FK>>
+  payeeAccountId : uuid <<FK>>
+  amount : decimal(18,2)
+  status : RESERVED | DECLINED
+  declineReason : string?
+  cardLast4 : char(4)?
+  acquirerTimestamp : datetime
+}
+
+BankCustomer ||--o{ Account
+Account ||--o{ Card
+Account ||--o{ AcquirerMerchant : "račun\nprodavca"
+AcquirerMerchant ||--o{ PaymentRequest
+PaymentRequest ||--o| BankTransaction
+Account ||--o{ BankTransaction : "platilac /\nprimalac"
+@enduml
