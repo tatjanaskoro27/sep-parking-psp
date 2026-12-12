@@ -109,6 +109,7 @@ export class ClientsService {
         passwordHash: await bcrypt.hash(dto.password, 12),
         role: 'CLIENT_ADMIN',
         clientId,
+        mustChangePassword: true, // lozinka od super admina je privremena
       },
     });
     return { id: user.id, email: user.email, role: user.role };

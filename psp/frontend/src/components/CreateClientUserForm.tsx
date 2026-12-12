@@ -44,7 +44,7 @@ export function CreateClientUserForm({ clientId, onCreated }: Props) {
           />
         </label>
         <label>
-          Lozinka (min. 12 karaktera)
+          Privremena lozinka (min. 12 karaktera)
           <input
             type="password"
             value={password}
@@ -54,6 +54,9 @@ export function CreateClientUserForm({ clientId, onCreated }: Props) {
           />
         </label>
       </div>
+      <p className="muted">
+        Korisnik će morati da promeni lozinku pri prvoj prijavi.
+      </p>
       <button>Dodaj korisnika</button>
       {error && <p className="error">{error}</p>}
     </form>

@@ -4,7 +4,8 @@ import { api, ApiError } from '../api/client';
 import type { Role } from '../auth/auth-context';
 import { useAuth } from '../auth/useAuth';
 
-type Step = 'password' | 'setup' | 'code';
+// password → (change: prva prijava) → (setup: prvi put MFA) → code
+type Step = 'password' | 'change' | 'setup' | 'code';
 
 export function LoginPage() {
   const { saveLogin } = useAuth();
@@ -13,6 +14,8 @@ export function LoginPage() {
   const [step, setStep] = useState<Step>('password');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newPassword2, setNewPassword2] = useState('');
   const [code, setCode] = useState('');
   const [mfaToken, setMfaToken] = useState('');
   const [qrCode, setQrCode] = useState('');
@@ -32,26 +35,51 @@ export function LoginPage() {
     }
   }
 
+  // Posle lozinke (ili promene lozinke): podešavanje MFA ili unos koda
+  async function goToMfa(token: string, mfaSetupRequired: boolean) {
+    if (mfaSetupRequired) {
+      const setup = await api<{ qrCode: string; secret: string }>(
+        '/auth/mfa/setup',
+        { method: 'POST', body: { mfaToken: token } },
+      );
+      setQrCode(setup.qrCode);
+      setSecret(setup.secret);
+      setStep('setup');
+    } else {
+      setStep('code');
+    }
+  }
+
   function handlePassword(event: FormEvent) {
     event.preventDefault();
     run(async () => {
-      const result = await api<{ mfaToken: string; mfaSetupRequired: boolean }>(
-        '/auth/login',
-        { method: 'POST', body: { email, password } },
-      );
+      const result = await api<{
+        mfaToken: string;
+        passwordChangeRequired: boolean;
+        mfaSetupRequired: boolean;
+      }>('/auth/login', { method: 'POST', body: { email, password } });
       setMfaToken(result.mfaToken);
 
-      if (result.mfaSetupRequired) {
-        const setup = await api<{ qrCode: string; secret: string }>(
-          '/auth/mfa/setup',
-          { method: 'POST', body: { mfaToken: result.mfaToken } },
-        );
-        setQrCode(setup.qrCode);
-        setSecret(setup.secret);
-        setStep('setup');
+      if (result.passwordChangeRequired) {
+        setStep('change'); // prva prijava → obavezna nova lozinka
       } else {
-        setStep('code');
+        await goToMfa(result.mfaToken, result.mfaSetupRequired);
       }
+    });
+  }
+
+  function handleChangePassword(event: FormEvent) {
+    event.preventDefault();
+    if (newPassword !== newPassword2) {
+      setError('Lozinke se ne poklapaju');
+      return;
+    }
+    run(async () => {
+      const result = await api<{ mfaSetupRequired: boolean }>(
+        '/auth/change-password',
+        { method: 'POST', body: { mfaToken, newPassword } },
+      );
+      await goToMfa(mfaToken, result.mfaSetupRequired);
     });
   }
 
@@ -94,6 +122,37 @@ export function LoginPage() {
               />
             </label>
             <button disabled={loading}>Prijavi se</button>
+          </form>
+        )}
+
+        {step === 'change' && (
+          <form onSubmit={handleChangePassword}>
+            <p>
+              Ovo je tvoja prva prijava. Lozinku ti je dodelio administrator –
+              postavi svoju novu lozinku.
+            </p>
+            <label>
+              Nova lozinka (min. 12 karaktera, slova i brojevi)
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={12}
+                required
+                autoFocus
+              />
+            </label>
+            <label>
+              Ponovi novu lozinku
+              <input
+                type="password"
+                value={newPassword2}
+                onChange={(e) => setNewPassword2(e.target.value)}
+                minLength={12}
+                required
+              />
+            </label>
+            <button disabled={loading}>Sačuvaj lozinku</button>
           </form>
         )}
 

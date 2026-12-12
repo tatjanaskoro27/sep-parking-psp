@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -8,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { MfaSetupDto, MfaVerifyDto } from './dto/mfa.dto.js';
 
@@ -69,10 +71,46 @@ export class AuthService {
 
     return {
       mfaToken,
+      // true = prva prijava sa privremenom lozinkom → prvo promena lozinke
+      passwordChangeRequired: user.mustChangePassword,
       mfaSetupRequired: !user.mfaEnabled, // true = korisnik još nije povezao telefon
     };
   }
-    // Proverava privremeni token iz login-a i vraća korisnika
+
+  // Prva prijava: korisnik menja privremenu lozinku koju mu je dao super admin.
+  // Dozvoljeno samo sa privremenim tokenom iz login-a (znači da zna staru lozinku).
+  async changePassword(dto: ChangePasswordDto) {
+    const user = await this.userFromMfaToken(dto.mfaToken);
+
+    if (!user.mustChangePassword) {
+      throw new ForbiddenException('Promena lozinke nije potrebna');
+    }
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
+      throw new BadRequestException(
+        'Nova lozinka mora biti različita od privremene',
+      );
+    }
+
+    await this.prisma.portalUser.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await bcrypt.hash(dto.newPassword, 12),
+        mustChangePassword: false,
+        passwordChangedAt: new Date(),
+      },
+    });
+
+    return { mfaSetupRequired: !user.mfaEnabled };
+  }
+
+  // Dok lozinka nije promenjena, ne pušta dalje (MFA i Dashboard)
+  private ensurePasswordChanged(user: { mustChangePassword: boolean }) {
+    if (user.mustChangePassword) {
+      throw new ForbiddenException('Prvo promeni privremenu lozinku');
+    }
+  }
+
+  // Proverava privremeni token iz login-a i vraća korisnika
   private async userFromMfaToken(mfaToken: string) {
     let payload: { sub: string; stage: string };
     try {
@@ -96,6 +134,7 @@ export class AuthService {
   // Prvi put: napravi tajnu i QR kod koji se skenira Google Authenticator-om
   async mfaSetup(dto: MfaSetupDto) {
     const user = await this.userFromMfaToken(dto.mfaToken);
+    this.ensurePasswordChanged(user);
 
     if (user.mfaEnabled) {
       throw new ForbiddenException('MFA je već podešen');
@@ -119,6 +158,7 @@ export class AuthService {
   // Provera 6-cifrenog koda → pravi token za Dashboard
   async mfaVerify(dto: MfaVerifyDto) {
     const user = await this.userFromMfaToken(dto.mfaToken);
+    this.ensurePasswordChanged(user);
 
     if (!user.mfaSecret) {
       throw new ForbiddenException('Prvo podesi MFA');

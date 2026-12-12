@@ -68,6 +68,8 @@ model PortalUser {
   active           Boolean    @default(true)
   mfaEnabled       Boolean    @default(false)
   mfaSecret        String? // tajna za Google Authenticator
+  mustChangePassword Boolean   @default(false)
+  passwordChangedAt  DateTime?
   failedLoginCount Int        @default(0)
   lockedUntil      DateTime?
   lastLoginAt      DateTime?
